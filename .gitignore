@@ -18,3 +18,5 @@ compile_commands.json
 cppcheck-report.txt
 cppcheck-misra-report.txt
 size-report.txt
+
+debug/

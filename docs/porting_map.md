@@ -4,7 +4,7 @@
 
 | Компонент aio-node | Куда в zephyr-aio-node | Способ | Статус |
 |---|---|---|---|
-| src/core (filter, pid, crc, types) | src/core | verbatim + старые CTest | pending |
+| src/core (filter, pid, crc, types) | src/core | verbatim; CRC сейчас живёт в modbus.c — при выделении в core перенести и добавить тест | done (Шаг 2): verbatim, хост-CTest 3/3, footprint 270 B flash / 32 B RAM (rom/ram_report) |
 | modbus_regs, RTU-парсер (zero-copy) | src/service | verbatim логики; транспорт через порт | pending |
 | Wear leveling (слоты, sequence, CRC32) | src/service | verbatim алгоритма; erase/write через flash_port | pending |
 | scheduler.c (кооперативный, t += period) | — | drop → потоки Zephyr + k_timer/k_work; альтернатива — сохранить диспетчер как один поток (джиттер) | pending |
@@ -23,8 +23,13 @@
 
 | Метрика | aio-node (bare metal) | zephyr-aio-node |
 |---|---|---|
-| Flash, text+data | 5740 B (History, Шаг 14+) | TBD |
-| RAM, data+bss | 2192 B | TBD |
+| Flash, text+data | 5740 B (History, Шаг 14+) | 25 576 B — весь образ с Zephyr; из них src/core — 270 B |
+| RAM, data+bss | 2192 B | 6 368 B — из них стеки Zephyr ~3 328 B, src/core — 32 B |
 | Boot → первый тик | TBD | TBD |
 | Джиттер 1-мс кванта | TBD (t += period) | TBD |
 | Ответ Modbus-запроса | TBD | TBD |
+
+> Сравнение без нормализаций: в цифру Zephyr входит RTOS, драйверы и таблица
+> прерываний (~25,3 КБ). Доля перенесённого ядра выделена отдельно —
+> именно она сопоставима с 5,7 КБ aio-node, где RTOS-надстройки отсутствуют
+> по определению. Честный вопрос миграции: чего стоит сама надстройка.
