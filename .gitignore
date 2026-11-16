@@ -1,0 +1,20 @@
+# West-workspace: зависимости, не код
+.west/
+zephyr/
+modules/
+
+# Артефакты сборки
+build*/
+twister-out/
+.cache/
+compile_commands.json
+*.elf
+*.hex
+*.bin
+*.map
+
+# Прочее
+.vscode/
+cppcheck-report.txt
+cppcheck-misra-report.txt
+size-report.txt

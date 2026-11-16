@@ -1,0 +1,22 @@
+/*
+ * Оверлей для stm32_min_dev (revision blue).
+ * led0 → PC13 уже определён в board DTS — не переопределяем.
+ * Заполняется по этапам: Stage 2 — PWM (PA8), Stage 3 — ADC (PA0) и RS-485 DE (PA11).
+ */
+
+/ {
+	/* Направление RS-485: PA11 управляет DE и /RE одновременно (MAX3485) */
+	zephyr,user {
+		rs485-de-gpios = <&gpioa 11 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* Раскомментировать на соответствующем этапе:
+&pwm1 {
+	status = "okay";
+};
+
+&adc1 {
+	status = "okay";
+};
+*/

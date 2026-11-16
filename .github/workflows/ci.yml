@@ -1,0 +1,206 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Бюджеты для Zephyr-версии. Минимальный Zephyr-образ ~12-20 KB,
+  # с CONFIG_LOG — около 30 KB. Корректировать по мере этапов.
+  MAX_FW_BYTES: 65536
+  MAX_RAM_BYTES: 16384
+
+jobs:
+  host-tests:
+    name: Host tests and SiL verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build build-essential
+
+      - name: Configure host test build (no Zephyr involved)
+        run: |
+          cmake -S tests/host -B build-host -DCMAKE_BUILD_TYPE=Testing
+
+      - name: Build host tests
+        run: |
+          cmake --build build-host --parallel "$(nproc)"
+
+      - name: Run CTest suites
+        run: |
+          ctest --test-dir build-host --output-on-failure
+
+  static-analysis:
+    name: Static analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cppcheck
+
+      - name: Run portable Cppcheck analysis
+        continue-on-error: true
+        run: |
+          cppcheck \
+            --enable=warning,performance,portability \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --unified=yes \
+            -I include \
+            src/ \
+            2> cppcheck-report.txt || true
+
+          if [ -s cppcheck-report.txt ]; then
+            echo "Cppcheck findings:"
+            cat cppcheck-report.txt
+          else
+            echo "Cppcheck produced no findings."
+          fi
+
+      - name: Run MISRA-oriented Cppcheck addon on portable core layer
+        continue-on-error: true
+        run: |
+          if [ -f misra.json ]; then
+            echo "Running MISRA addon on src/core only."
+            cppcheck \
+              --addon=misra.json \
+              --inline-suppr \
+              --suppress=missingIncludeSystem \
+              --unified=yes \
+              -I include \
+              src/core/ \
+              2> cppcheck-misra-report.txt || true
+
+            if [ -s cppcheck-misra-report.txt ]; then
+              echo "MISRA addon findings:"
+              cat cppcheck-misra-report.txt
+            else
+              echo "MISRA addon produced no findings."
+            fi
+          else
+            echo "misra.json not found. Copy it from aio-node. Skipping MISRA addon."
+          fi
+
+      - name: Upload static analysis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-reports
+          retention-days: 7
+          path: |
+            cppcheck-report.txt
+            cppcheck-misra-report.txt
+
+  zephyr-build:
+    name: Zephyr firmware build (pinned manifest) and release artifacts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install west
+        run: |
+          pip install --user west
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Cache Zephyr SDK
+        id: sdk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/zephyr-sdk
+          key: zephyr-sdk-0.17.0-linux-x86_64-arm
+
+      - name: Download Zephyr SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        run: |
+          wget -q https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.17.0/zephyr-sdk-0.17.0_linux-x86_64.tar.xz
+          mkdir -p ~/zephyr-sdk
+          tar xf zephyr-sdk-0.17.0_linux-x86_64.tar.xz -C ~/zephyr-sdk --strip-components=1
+
+      - name: Register Zephyr SDK (arm toolchain only)
+        run: |
+          ~/zephyr-sdk/setup.sh -c -t arm-zephyr-eabi
+          echo "ZEPHYR_SDK_INSTALL_DIR=$HOME/zephyr-sdk" >> $GITHUB_ENV
+
+      - name: West init and update (pinned Zephyr from west.yml)
+        run: |
+          west init -l .
+          west update
+
+      - name: Build firmware
+        run: |
+          west build -b stm32_min_dev@blue/stm32f103x8 .
+
+      - name: Footprint report and budget gate
+        run: |
+          west build -t size 2>&1 | tee size-report.txt
+
+          FLASH=$(grep -oE 'FLASH:[[:space:]]+[0-9]+' size-report.txt | grep -oE '[0-9]+' | head -1)
+          RAM=$(grep -oE 'RAM:[[:space:]]+[0-9]+' size-report.txt | grep -oE '[0-9]+' | head -1)
+
+          echo "Flash used: ${FLASH} B / budget ${MAX_FW_BYTES} B"
+          echo "RAM used:   ${RAM} B / budget ${MAX_RAM_BYTES} B"
+
+          if [ -z "${FLASH}" ] || [ -z "${RAM}" ]; then
+            echo "ERROR: could not parse size report"
+            exit 1
+          fi
+
+          if [ "${FLASH}" -gt "${MAX_FW_BYTES}" ]; then
+            echo "ERROR: firmware size ${FLASH} exceeds budget ${MAX_FW_BYTES}"
+            exit 1
+          fi
+
+          if [ "${RAM}" -gt "${MAX_RAM_BYTES}" ]; then
+            echo "ERROR: RAM usage ${RAM} exceeds budget ${MAX_RAM_BYTES}"
+            exit 1
+          fi
+
+      - name: Upload firmware build artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aio-fw-zephyr-${{ github.sha }}
+          retention-days: 14
+          path: |
+            build/zephyr/zephyr.elf
+            build/zephyr/zephyr.hex
+            build/zephyr/zephyr.bin
+            build/zephyr/zephyr.map
+            size-report.txt
+
+      - name: Create GitHub Release with firmware artifacts
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/zephyr/zephyr.hex
+            build/zephyr/zephyr.bin
+
+# Задача Twister (ztest-сервисов) включается на этапе переноса services:
+# west twister -T tests/twister --platform stm32_min_dev@blue/stm32f103x8

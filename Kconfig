@@ -1,0 +1,14 @@
+mainmenu "AIO Node — Zephyr port"
+
+menu "AIO Node options"
+
+config AIO_HEARTBEAT_PERIOD_MS
+	int "Heartbeat LED toggle period, ms"
+	default 500
+	range 50 10000
+	help
+	  Период переключения heartbeat-светодиода (Stage 0 baseline).
+
+endmenu
+
+source "Kconfig.zephyr"

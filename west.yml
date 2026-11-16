@@ -1,0 +1,22 @@
+# Манифест workspace (схема C): репозиторий проекта — manifest-репозиторий.
+# Zephyr и модули — зависимости, хранятся вне git.
+# При недостающих модулях в сборке добавить имя в name-allowlist.
+manifest:
+  defaults:
+    remote: upstream
+    revision: v4.5.0
+
+  remotes:
+    - name: upstream
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      import:
+        name-allowlist:
+          - hal_stm32
+          - cmsis_6
+          - cmsis
+
+  self:
+    path: .
