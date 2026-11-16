@@ -1,0 +1,13 @@
+* Шаг 1: Scaffolding + Zephyr baseline (коммит 1, тег v0.1.0-zephyr-baseline)
+  Схема C: репозиторий = workspace. west.yml пиннует Zephyr v4.5.0,
+  hal_stm32 через name-allowlist. west init -l . && west update.
+  Каркас: src/core verbatim-контур, два независимых билда
+  (хост-CTest без Zephyr / west build).
+  Базовая прошивка: heartbeat LED PC13 через DT_ALIAS(led0).
+  Исправлен каркасный баг: GPIO_DT_SPEC_GET требует (node, prop) —
+  добавлен второй аргумент gpios.
+  ЗАМЕР: FLASH 25232 B (38.5% из 64K), RAM 6336 B (30.9% из 20K),
+  конфигурация с CONFIG_LOG=y. Это цена ядра Zephyr до всякой
+  бизнес-логики — точка отсчёта для сравнения с aio-node (5448 B).
+  ОТКРЫТЫЙ ВОПРОС: бюджет MAX_FW_BYTES=32768 в CI — тесно для
+  Zephyr-версии; решение принять до этапа Modbus.
