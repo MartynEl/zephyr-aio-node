@@ -27,3 +27,24 @@
 * Шаг 2.1: probe-вызов ядра из main.c — +344 B flash / +32 B RAM.
   Нулевая дельта Шага 2 объяснена --gc-sections (main не ссылался на ядро,
   nm подтвердил: символов ядра в ELF нет). rom_report: ядро 270 B.
+* Шаг 3a
+  Приложение собралось и запустилось на Zephyr: app-слой (app.c, scheduler.c)
+  verbatim, main_mcu.c → src/main.c с адаптацией точки входа (Zephyr main,
+  k_msleep вместо WFI; порядок clear → heartbeat → execute → feed сохранён
+  как в оригинале). IWDG через devicetree (алиас watchdog0, 2000 мс literal
+  verbatim) + CONFIG_IWDG_STM32. Порты UART1/ADC/PWM — weak-стабы
+  (port_stubs.c, донор сигнатур: platform_host.c + заголовки), до 3b/4.
+
+  Footprint: Flash 28 308 B (43,19%), RAM 8 136 B (39,73%). Дельта к
+  bare-metal: +2 724 B Flash.
+
+  Fix-раунды в процессе (все пойманы компилятором/линкером до платы —
+  механизм verbatim работает):
+  - Kconfig: CONFIG_WDT_STM32_IWDG не существует → CONFIG_IWDG_STM32;
+  - сигнатура uart1_write_raw: void, а не size_t — поймал компилятор;
+  - LED-прототипы жили extern-огрызком в main_mcu.c → перенесены в platform.h;
+  - platform_poll (no-op на Zephyr) и platform_write (printk, временно).
+
+  Примечание: в vector table aio-node однажды стоял USART1 на неверном
+  индексе (55 вместо 53 — IRQ 37) — в Zephyr эту ошибку класс исключает:
+  таблица генерируется из devicetree.

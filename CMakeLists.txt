@@ -2,29 +2,28 @@
 cmake_minimum_required(VERSION 3.20.0)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
-project(aio_node_zephyr LANGUAGES C)
+project(zephyr-aio-node LANGUAGES C)
 
-# ---------------------------------------------------------------------------
-# Слои, переехавшие из aio-node verbatim (src/core — MISRA-зона).
-# Источник отсутствующих файлов пока не скопирован — список толерантен:
-# добавляем только то, что физически лежит на диске (этапный перенос).
-# ---------------------------------------------------------------------------
-set(AIO_PORTABLE_SOURCES "")
-foreach(_src core/filter core/pid core/crc
-             service/modbus_regs service/modbus service/wear_leveling)
-  if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/src/${_src}.c)
-    list(APPEND AIO_PORTABLE_SOURCES src/${_src}.c)
-  endif()
-endforeach()
-
-if(AIO_PORTABLE_SOURCES)
-  message(STATUS "aio: portable layers included: ${AIO_PORTABLE_SOURCES}")
-endif()
+target_include_directories(app PRIVATE include)
 
 target_sources(app PRIVATE
-  ${AIO_PORTABLE_SOURCES}
-  src/main.c
-)
-target_include_directories(app PRIVATE
-  include
+    # entry point (адаптация main.c + main_mcu.c) + app-слой verbatim
+    src/main.c
+    src/app/app.c
+    src/app/scheduler.c
+
+    # services verbatim
+    src/service/logger.c
+    src/service/modbus.c
+    src/service/modbus_regs.c
+    src/service/wear_leveling.c
+
+    # core verbatim (MISRA-зона)
+    src/core/filter.c
+    src/core/pid.c
+    src/core/platform_stubs.c
+
+    # platform: Zephyr-реализации портов
+    src/platform/zephyr/platform.c
+    src/platform/zephyr/port_stubs.c
 )

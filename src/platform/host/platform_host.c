@@ -173,7 +173,5 @@ void platform_write(const char *data, size_t len)
     }
 }
 
-void platform_poll(void)
-{
-    /* Host polling loop: No-op */
-}
+void platform_poll(void) { /* Zephyr: pollable-событий нет, no-op */ }
+

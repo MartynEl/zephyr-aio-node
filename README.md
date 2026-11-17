@@ -72,3 +72,34 @@ ctest --test-dir build-host --output-on-failure
 ## Портфолио-сравнение с bare metal
 
 Подробная разбивка: [docs/porting_map.md](docs/porting_map.md) — таблица переноса и метрики.
+
+## Статус порта
+
+| Шаг | Содержание | Статус | Flash | RAM |
+|-----|-----------|--------|-------|-----|
+| 1   | Каркас: Zephyr-приложение, board stm32_min_dev@blue | done | — | — |
+| 2   | core verbatim (filter/pid/CRC/scheduler-заглушки) | done | — | — |
+| 3a  | app-слой verbatim, единый поток, weak-стабы портов, IWDG | done | 28 308 B (43,19%) | 8 136 B (39,73%) |
+| 3b  | UART1 (Modbus RTU) + ADC+DMA, реализация портов | next | — | — |
+| 4   | PWM (TIM1 PA8) + маппинг reset-cause через hwinfo | pending | — | — |
+
+### Шаг 3a,3b — детали
+
+| Шаг | Содержание | Статус | Flash | RAM |
+|-----|-----------|--------|-------|-----|
+| 3a | src/app/{app,scheduler}.c | verbatim | — |
+| 3a | main_mcu.c → src/main.c | adapt | Zephyr main(), k_msleep; порядок тикетов сохранён |
+| 3a | startup_stm32f1.c | drop | Zephyr ISR-таблица (492 B); баг USART1@55 в History |
+| 3a | platform_host.c → port_stubs.c | donor | weak; PWM verbatim; ADC-эмулятор — кандидат SiL |
+| 3b | platform_write/printk | temp | заменить на uart_poll_out (~−1,2 КБ) |
+
+Bare-metal: 25 576 B Flash → Zephyr: 28 308 B (**+2 724 B, +10,7%**).
+Цена ядра + picolibc + ISR-таблица (492 B) + драйверы GPIO/UART/watchdog.
+
+Известные временные издержки (устраняются на 3b):
+- `platform_write` → посимвольный printk тянет vfprintf (~1,2 КБ) — заменить
+  на прямой `uart_poll_out` на console-устройстве;
+- `g_stub_flash_sector` (1 КБ RAM) из platform_stubs.c — уйдёт с настоящей
+  реализацией flash_port;
+- слабые стабы UART1/ADC — транспорт придёт на 3b, поведение прошивки:
+  heartbeat PC13 (1 с), Modbus молчит, DSP/PID на нулевых регистрах.

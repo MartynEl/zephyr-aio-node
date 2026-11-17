@@ -1,6 +1,6 @@
 # West-workspace: зависимости, не код
 .west/
-zephyr/
+/zephyr/
 modules/
 
 # Артефакты сборки

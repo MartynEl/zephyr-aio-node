@@ -78,4 +78,14 @@ void platform_write(const char *data, size_t len);
  */
 void platform_poll(void);
 
+/**
+ * @brief Initialize the heartbeat LED as a GPIO output (devicetree: led0 → PC13).
+ */
+void platform_led_init(void);
+
+/**
+ * @brief Toggle the heartbeat LED state.
+ */
+void platform_led_toggle(void);
+
 #endif /* PLATFORM_PLATFORM_H */
