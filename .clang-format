@@ -1,0 +1,18 @@
+# Стиль: база LLVM, ширина 4, колонка 100.
+# Скобки: определения функций — Allman (на следующей строке),
+# управляющие блоки (if/for/else) — на той же строке, как в aio-node.
+# verbatim-файлы (src/core, src/service) НЕ переформатируются:
+# их байтовое равенство с aio-node проверяется diff'ом.
+# Зона действия: новый код (src/main.c, src/app, src/platform/*).
+# verbatim-файлы (src/core, src/service) НЕ форматируются —
+# их байтовое равенство с aio-node проверяется diff'ом.
+
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+UseTab: Never
+BinPackParameters: false
+BinPackArguments: false
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true

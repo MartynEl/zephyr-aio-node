@@ -10,6 +10,8 @@
 #   cd ~/Projects/STM32/zephyr-aio-node
 #   bash init_zephyr_project.sh
 #
+# ⚠️ Разовый scaffolding-скрипт. В существующем клоне запускать НЕЛЬЗЯ — перезапишет файлы.
+#
 # После скрипта (см. финальные подсказки):
 #   git init && west init -l . && west update && west build -b stm32_min_dev@blue/stm32f103x8 .
 # ============================================================================

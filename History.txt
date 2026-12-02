@@ -2,19 +2,20 @@
   Схема C: репозиторий = workspace. west.yml пиннует Zephyr v4.5.0,
   hal_stm32 через name-allowlist. west init -l . && west update.
   Каркас: src/core verbatim-контур, два независимых билда
-  (хост-CTest без Zephyr / west build).
+  (хост-CTest без Zephyр / west build).
   Базовая прошивка: heartbeat LED PC13 через DT_ALIAS(led0).
   Исправлен каркасный баг: GPIO_DT_SPEC_GET требует (node, prop) —
   добавлен второй аргумент gpios.
   ЗАМЕР: FLASH 25232 B (38.5% из 64K), RAM 6336 B (30.9% из 20K),
   конфигурация с CONFIG_LOG=y. Это цена ядра Zephyr до всякой
-  бизнес-логики — точка отсчёта для сравнения с aio-node (5448 B).
+  бизнес-логики — точка отсчёта для сравнения с aio-node (5448 B
+  на тот момент; далее aio-node вырос до 5740 B — см. porting_map).
   ОТКРЫТЫЙ ВОПРОС: бюджет MAX_FW_BYTES=32768 в CI — тесно для
-  Zephyr-версии; решение принять до этапа Modbus.
+  Zephyr-версии. РЕШЕНО (ci.yml): 65536 flash / 16384 ram.
 * Шаг 2: Verbatim-перенос ядра и сервисов из aio-node
-  Перенесено: src/core (filter, pid, crc, platform_stubs), src/service
-  (wear_leveling, modbus_regs), хост-тесты, хост-платформенные заголовки.
-  Ни один файл ядра не правлен — verbatim.
+  Перенесено: src/core (filter, pid, platform_stubs), src/service
+  (modbus.c с CRC16, modbus_regs, wear_leveling), хост-тесты,
+  хост-платформенные заголовки. Ни один файл ядра не правлен — verbatim.
   Первый прогон вскрыл два урока каркаса:
   1) переносить сервисный слой надо группой, а не по одному файлу —
      wear_leveling тянет modbus_regs.h (каскад зависимостей);
@@ -36,7 +37,8 @@
   (port_stubs.c, донор сигнатур: platform_host.c + заголовки), до 3b/4.
 
   Footprint: Flash 28 308 B (43,19%), RAM 8 136 B (39,73%). Дельта к
-  bare-metal: +2 724 B Flash.
+  каркасу Шага 2: +2 732 B (сверить с замером; в ранней записи стояло
+  +2 724 B — расхождение 8 B).
 
   Fix-раунды в процессе (все пойманы компилятором/линкером до платы —
   механизм verbatim работает):
@@ -48,3 +50,27 @@
   Примечание: в vector table aio-node однажды стоял USART1 на неверном
   индексе (55 вместо 53 — IRQ 37) — в Zephyr эту ошибку класс исключает:
   таблица генерируется из devicetree.
+* Шаг 3a.1: симуляционный контур (QEMU), вне номерного плана порта
+  Окружение подтверждено: QEMU 6.2.0 (системный), Zephyr SDK 1.0.0
+  (gcc 14.3.0, ld 2.43.1), west 1.5.0, Zephyr v4.5.0 в workspace.
+  hello_world собран и запущен под qemu_cortex_m3 (lm3s6965) и
+  qemu_riscv32 (qemu_virt_riscv32): boot-баннер, вывод в консоль QEMU.
+  Отладка: west build -t debugserver + GDB поверх :1234; брейкпоинт main
+  сработал, bt/stepi/info registers отработали (ISA-строка rv32i…pmp).
+  Урок 1: ELF и GDB запускать из одного каталога — относительный путь
+  из соседней папки дал «No such file or directory», брейкпоинт ушёл
+  в pending и не сработал бы никогда.
+  Урок 2: qemu_cortex_m3 — lm3s6965, не STM32: порты ADC/PWM/UART-async
+  (завязаны на STM32 devicetree) под симулятором не соберутся без overlay.
+  Смысл: одна и та же прошивка отлаживается в железе (OpenOCD) и в
+  симуляторе (QEMU gdbserver) — контур под SiL/CI для src/core и
+  Modbus-парсера на этап 3b.
+  ОТКРЫТЫЙ ВОПРОС: собрать сам zephyr-aio-node под qemu_cortex_m3
+  (overlay без ADC/PWM/PVD) — оценить объём перед этапом 3b.
+  2026-12-02: обе ветки QEMU повторены из корня zephyr-aio-node
+  (../zephyr/samples/hello_world, -p always -d build-qemu-*):
+  qemu_cortex_m3 — FLASH 10348 B / RAM 4176 B (hello_world);
+  qemu_riscv32 — RAM 28 848 B, плата qemu_virt_riscv32,
+  CPU-строка rv32i + m/a/f/d/c/zicsr/zifencei/zkr/pmp/u.
+  Урок 3: путь к сэмплу в west отсчитывается от CWD, а не от topdir;
+  команды README проверяются из корня репозитория.
