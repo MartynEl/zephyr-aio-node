@@ -5,8 +5,8 @@
  * Донор сигнатур: aio-node src/platform/host/platform_host.c
  * (PWM — verbatim-тела) и заголовки каталога include/platform. */
 
-#include "platform/platform.h"
 #include "platform/adc_port.h"
+#include "platform/platform.h"
 #include "platform/pwm_port.h"
 #include "platform/uart1.h"
 #include <stddef.h>
@@ -25,15 +25,9 @@ __attribute__((weak)) void pwm_hardware_set_duty(pwm_duty_t duty)
     g_port_pwm_duty = (duty > 10000u) ? 10000u : duty;
 }
 
-__attribute__((weak)) pwm_duty_t pwm_hardware_get_duty(void)
-{
-    return g_port_pwm_duty;
-}
+__attribute__((weak)) pwm_duty_t pwm_hardware_get_duty(void) { return g_port_pwm_duty; }
 
-__attribute__((weak)) void pwm_hardware_emergency_disable(void)
-{
-    g_port_pwm_duty = 0u;
-}
+__attribute__((weak)) void pwm_hardware_emergency_disable(void) { g_port_pwm_duty = 0u; }
 
 /* --- ADC: колбэк сохраняем — его позовёт настоящая реализация на Шаге 3b --- */
 static adc_callback_fn g_adc_z_callback = NULL;
@@ -44,10 +38,7 @@ __attribute__((weak)) bool adc_hardware_init(adc_callback_fn callback)
     return true;
 }
 
-__attribute__((weak)) void adc_hardware_stop(void)
-{
-    g_adc_z_callback = NULL;
-}
+__attribute__((weak)) void adc_hardware_stop(void) { g_adc_z_callback = NULL; }
 
 __attribute__((weak)) void adc_hardware_kick_scan(void)
 {

@@ -20,12 +20,10 @@ void app_init(app_t *app, reset_cause_t cause)
     filter_cascade_init(&app->ch2_dsp, default_alpha);
 
     /* 3. Initialize discrete fixed-point PID controller context */
-    pid_init(
-        &app->controller,
-        (int16_t)app->registers.cfg_pid_kp,
-        (int16_t)app->registers.cfg_pid_ki,
-        (int16_t)app->registers.cfg_pid_kd
-    );
+    pid_init(&app->controller,
+             (int16_t)app->registers.cfg_pid_kp,
+             (int16_t)app->registers.cfg_pid_ki,
+             (int16_t)app->registers.cfg_pid_kd);
     pid_set_setpoint(&app->controller, (int16_t)app->registers.cfg_target_setpoint);
 
     /* 4. Configure Watchdog static ticket enforcement masks */
@@ -52,10 +50,13 @@ void app_task_process_control(app_t *app, uint32_t now_ms)
     /* --------------------------------------------------------------------- */
     /* Step 1: Execute Digital Signal Processing (DSP) Cascade Filters       */
     /* --------------------------------------------------------------------- */
-    app->registers.adc_ch0_filtered = filter_cascade_update(&app->ch0_dsp, app->registers.adc_ch0_raw);
-    app->registers.adc_ch1_filtered = filter_cascade_update(&app->ch1_dsp, app->registers.adc_ch1_raw);
-    app->registers.adc_ch2_filtered = filter_cascade_update(&app->ch2_dsp, app->registers.adc_ch2_raw);
-    
+    app->registers.adc_ch0_filtered =
+        filter_cascade_update(&app->ch0_dsp, app->registers.adc_ch0_raw);
+    app->registers.adc_ch1_filtered =
+        filter_cascade_update(&app->ch1_dsp, app->registers.adc_ch1_raw);
+    app->registers.adc_ch2_filtered =
+        filter_cascade_update(&app->ch2_dsp, app->registers.adc_ch2_raw);
+
     /* Mark DSP component task checkpoint as alive */
     app_watchdog_mark_ticket(app, APP_TICKET_DSP);
 
@@ -66,12 +67,10 @@ void app_task_process_control(app_t *app, uint32_t now_ms)
     filter_set_alpha(&app->ch1_dsp, app->registers.cfg_filter_alpha);
     filter_set_alpha(&app->ch2_dsp, app->registers.cfg_filter_alpha);
 
-    pid_set_gains(
-        &app->controller,
-        (int16_t)app->registers.cfg_pid_kp,
-        (int16_t)app->registers.cfg_pid_ki,
-        (int16_t)app->registers.cfg_pid_kd
-    );
+    pid_set_gains(&app->controller,
+                  (int16_t)app->registers.cfg_pid_kp,
+                  (int16_t)app->registers.cfg_pid_ki,
+                  (int16_t)app->registers.cfg_pid_kd);
     pid_set_setpoint(&app->controller, (int16_t)app->registers.cfg_target_setpoint);
 
     /* --------------------------------------------------------------------- */
@@ -82,9 +81,10 @@ void app_task_process_control(app_t *app, uint32_t now_ms)
     if (app->registers.cfg_manual_pwm_mode == 1u) {
         /* Manual Override execution path */
         targeted_duty = app->registers.cfg_manual_pwm_duty;
-        pid_reset_integral(&app->controller); /* Flush accumulated history to prevent transfer bumps */
+        pid_reset_integral(
+            &app->controller); /* Flush accumulated history to prevent transfer bumps */
     } else {
-        /* Automated discrete PID processing execution path. 
+        /* Automated discrete PID processing execution path.
          * Feedback loop uses Channel 0 (filtered pressure/process tracker value) */
         targeted_duty = pid_update(&app->controller, app->registers.adc_ch0_filtered);
     }
@@ -94,7 +94,7 @@ void app_task_process_control(app_t *app, uint32_t now_ms)
 
     /* Mark PID automated control loop checkpoint as alive */
     app_watchdog_mark_ticket(app, APP_TICKET_PID);
-    
+
     app->registers.system_uptime_ms = now_ms;
 }
 
@@ -103,8 +103,8 @@ void app_sync_runtime_configuration(app_t *app)
     if (app == NULL) {
         return;
     }
-    /* 
-     * TODO: Hook the persistent Flash storage Wear-Leveling update trigger here 
+    /*
+     * TODO: Hook the persistent Flash storage Wear-Leveling update trigger here
      * once src/service/wear_leveling.c logic is defined.
      */
 }

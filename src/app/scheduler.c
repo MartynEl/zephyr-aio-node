@@ -2,7 +2,7 @@
 
 /**
  * @brief Helper utility evaluating if a specific time coordinate has arrived.
- * Exploits signed arithmetic properties of Two's Complement to guarantee 
+ * Exploits signed arithmetic properties of Two's Complement to guarantee
  * mathematically flawless handling of 32-bit timer overflows (wrap-around).
  */
 static bool sched_is_task_due(uint32_t current_time_ms, uint32_t scheduled_time_ms)
@@ -23,11 +23,7 @@ void sched_init(scheduler_t *s, sched_task_t *static_tasks_buffer, size_t capaci
 }
 
 bool sched_task_register(
-    scheduler_t *s,
-    uint32_t period_ms,
-    sched_task_fn fn,
-    void *ctx,
-    const char *name)
+    scheduler_t *s, uint32_t period_ms, sched_task_fn fn, void *ctx, const char *name)
 {
     if ((s == NULL) || (s->tasks_array == NULL)) {
         return false;
@@ -80,9 +76,9 @@ bool sched_execute_orchestrator(scheduler_t *s, uint32_t current_time_ms)
         /* Anti-Drift Rescheduling Pattern: incremental step based on static period */
         t->next_run_ms += t->period_ms;
 
-        /* 
-         * Safety Catch-Up Routine: If a massive lag block shifts execution past multiple 
-         * processing intervals, enforce drop-frame policy. Reschedule target from now 
+        /*
+         * Safety Catch-Up Routine: If a massive lag block shifts execution past multiple
+         * processing intervals, enforce drop-frame policy. Reschedule target from now
          * to prevent execution cascading bursts.
          */
         if (sched_is_task_due(current_time_ms, t->next_run_ms)) {

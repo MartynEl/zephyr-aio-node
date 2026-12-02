@@ -1,8 +1,8 @@
 /* src/app/main_mcu.c */
 #include "app/app.h"
 #include "app/scheduler.h"
-#include "platform/platform.h"
 #include "platform/adc_port.h"
+#include "platform/platform.h"
 #include "platform/pwm_port.h"
 #include "platform/uart1.h"
 #include "service/logger.h"
@@ -29,13 +29,10 @@ static sched_task_t g_mcu_tasks_buffer[4u];
  * @brief Asynchronous callback triggered directly by hardware ADC+DMA ISR.
  * Stores the latest single-scan snapshot into the Modbus register mirror.
  */
-static void mcu_adc_dma_callback(const adc_raw_t *buffer_ptr,
-                                 size_t samples_count,
-                                 adc_event_t event)
+static void
+mcu_adc_dma_callback(const adc_raw_t *buffer_ptr, size_t samples_count, adc_event_t event)
 {
-    if ((buffer_ptr == NULL) ||
-        (event == ADC_EVENT_HARDWARE_ERROR) ||
-        (samples_count < 3u)) {
+    if ((buffer_ptr == NULL) || (event == ADC_EVENT_HARDWARE_ERROR) || (samples_count < 3u)) {
         g_io_node.registers.system_fault_mask |= FAULT_BIT_ADC_DMA;
         g_io_node.registers.device_state = (uint16_t)DEVICE_STATE_SAFE_MODE;
         pwm_hardware_emergency_disable();
@@ -77,13 +74,11 @@ void modbus_server_on_request_ready(const modbus_rx_request_t *req)
     if (req->function_code == 0x03u) {
         /* Read Holding Registers. */
         if (req->payload_len != 4u) {
-            tx_bytes_written = modbus_build_exception(
-                req->slave_addr,
-                req->function_code,
-                MODBUS_EX_ILLEGAL_DATA_VAL,
-                tx_serialization_buf,
-                sizeof(tx_serialization_buf)
-            );
+            tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                      req->function_code,
+                                                      MODBUS_EX_ILLEGAL_DATA_VAL,
+                                                      tx_serialization_buf,
+                                                      sizeof(tx_serialization_buf));
         } else {
             uint16_t start_reg;
             uint16_t reg_qty;
@@ -91,31 +86,25 @@ void modbus_server_on_request_ready(const modbus_rx_request_t *req)
             uint16_t crc;
             size_t frame_no_crc;
 
-            start_reg = (uint16_t)(((uint16_t)req->payload[0] << 8u) |
-                                   (uint16_t)req->payload[1]);
+            start_reg = (uint16_t)(((uint16_t)req->payload[0] << 8u) | (uint16_t)req->payload[1]);
 
-            reg_qty = (uint16_t)(((uint16_t)req->payload[2] << 8u) |
-                                 (uint16_t)req->payload[3]);
+            reg_qty = (uint16_t)(((uint16_t)req->payload[2] << 8u) | (uint16_t)req->payload[3]);
 
             if ((reg_qty == 0u) || (reg_qty > 125u)) {
-                tx_bytes_written = modbus_build_exception(
-                    req->slave_addr,
-                    req->function_code,
-                    MODBUS_EX_ILLEGAL_DATA_VAL,
-                    tx_serialization_buf,
-                    sizeof(tx_serialization_buf)
-                );
+                tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                          req->function_code,
+                                                          MODBUS_EX_ILLEGAL_DATA_VAL,
+                                                          tx_serialization_buf,
+                                                          sizeof(tx_serialization_buf));
             } else {
                 data_bytes = (uint16_t)((uint32_t)reg_qty * 2u);
 
                 if (((size_t)data_bytes + 5u) > sizeof(tx_serialization_buf)) {
-                    tx_bytes_written = modbus_build_exception(
-                        req->slave_addr,
-                        req->function_code,
-                        MODBUS_EX_ILLEGAL_DATA_VAL,
-                        tx_serialization_buf,
-                        sizeof(tx_serialization_buf)
-                    );
+                    tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                              req->function_code,
+                                                              MODBUS_EX_ILLEGAL_DATA_VAL,
+                                                              tx_serialization_buf,
+                                                              sizeof(tx_serialization_buf));
                 } else if (mb_regs_read(&g_io_node.registers,
                                         start_reg,
                                         reg_qty,
@@ -139,79 +128,62 @@ void modbus_server_on_request_ready(const modbus_rx_request_t *req)
 
                     crc = modbus_crc16(tx_serialization_buf, frame_no_crc);
 
-                    tx_serialization_buf[frame_no_crc] =
-                        (uint8_t)(crc & 0xFFu);
+                    tx_serialization_buf[frame_no_crc] = (uint8_t)(crc & 0xFFu);
 
-                    tx_serialization_buf[frame_no_crc + 1u] =
-                        (uint8_t)((crc >> 8u) & 0xFFu);
+                    tx_serialization_buf[frame_no_crc + 1u] = (uint8_t)((crc >> 8u) & 0xFFu);
 
                     tx_bytes_written = frame_no_crc + 2u;
                 } else {
-                    tx_bytes_written = modbus_build_exception(
-                        req->slave_addr,
-                        req->function_code,
-                        MODBUS_EX_ILLEGAL_DATA_ADDR,
-                        tx_serialization_buf,
-                        sizeof(tx_serialization_buf)
-                    );
+                    tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                              req->function_code,
+                                                              MODBUS_EX_ILLEGAL_DATA_ADDR,
+                                                              tx_serialization_buf,
+                                                              sizeof(tx_serialization_buf));
                 }
             }
         }
     } else if (req->function_code == 0x06u) {
         /* Write Single Register. */
         if (req->payload_len != 4u) {
-            tx_bytes_written = modbus_build_exception(
-                req->slave_addr,
-                req->function_code,
-                MODBUS_EX_ILLEGAL_DATA_VAL,
-                tx_serialization_buf,
-                sizeof(tx_serialization_buf)
-            );
+            tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                      req->function_code,
+                                                      MODBUS_EX_ILLEGAL_DATA_VAL,
+                                                      tx_serialization_buf,
+                                                      sizeof(tx_serialization_buf));
         } else {
             uint16_t target_reg;
             uint16_t write_val;
             bool cfg_changed = false;
 
-            target_reg = (uint16_t)(((uint16_t)req->payload[0] << 8u) |
-                                    (uint16_t)req->payload[1]);
+            target_reg = (uint16_t)(((uint16_t)req->payload[0] << 8u) | (uint16_t)req->payload[1]);
 
-            write_val = (uint16_t)(((uint16_t)req->payload[2] << 8u) |
-                                   (uint16_t)req->payload[3]);
+            write_val = (uint16_t)(((uint16_t)req->payload[2] << 8u) | (uint16_t)req->payload[3]);
 
-            if (mb_regs_write_single(&g_io_node.registers,
-                                     target_reg,
-                                     write_val,
-                                     &cfg_changed)) {
-                tx_bytes_written = modbus_build_response(
-                    req->slave_addr,
-                    req->function_code,
-                    req->payload,
-                    req->payload_len,
-                    tx_serialization_buf,
-                    sizeof(tx_serialization_buf)
-                );
+            if (mb_regs_write_single(&g_io_node.registers, target_reg, write_val, &cfg_changed)) {
+                tx_bytes_written = modbus_build_response(req->slave_addr,
+                                                         req->function_code,
+                                                         req->payload,
+                                                         req->payload_len,
+                                                         tx_serialization_buf,
+                                                         sizeof(tx_serialization_buf));
 
                 if (cfg_changed) {
                     app_sync_runtime_configuration(&g_io_node);
                 }
             } else {
-                tx_bytes_written = modbus_build_exception(
-                    req->slave_addr,
-                    req->function_code,
-                    MODBUS_EX_ILLEGAL_DATA_VAL,
-                    tx_serialization_buf,
-                    sizeof(tx_serialization_buf)
-                );
+                tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                          req->function_code,
+                                                          MODBUS_EX_ILLEGAL_DATA_VAL,
+                                                          tx_serialization_buf,
+                                                          sizeof(tx_serialization_buf));
             }
         }
     } else {
-        tx_bytes_written = modbus_build_exception(
-            req->slave_addr,
-            req->function_code,
-            MODBUS_EX_ILLEGAL_FUNC,
-            tx_serialization_buf,
-            sizeof(tx_serialization_buf)
-        );
+        tx_bytes_written = modbus_build_exception(req->slave_addr,
+                                                  req->function_code,
+                                                  MODBUS_EX_ILLEGAL_FUNC,
+                                                  tx_serialization_buf,
+                                                  sizeof(tx_serialization_buf));
     }
 
     if (respond && (tx_bytes_written > 0u)) {
@@ -290,8 +262,7 @@ static void task_mcu_modbus_network(void *ctx)
      * The ISR never calls Modbus logic; it only pushes bytes into the ring.
      */
     if (rx_len < sizeof(rx_frame)) {
-        size_t got = uart1_rx_read(&rx_frame[rx_len],
-                                   sizeof(rx_frame) - rx_len);
+        size_t got = uart1_rx_read(&rx_frame[rx_len], sizeof(rx_frame) - rx_len);
 
         if (got > 0u) {
             rx_len += got;
@@ -320,10 +291,8 @@ static void task_mcu_modbus_network(void *ctx)
         modbus_rx_request_t req;
         modbus_parse_err_t err;
 
-        err = modbus_parse_request(rx_frame,
-                                   rx_len,
-                                   (uint8_t)app->registers.cfg_slave_address,
-                                   &req);
+        err =
+            modbus_parse_request(rx_frame, rx_len, (uint8_t)app->registers.cfg_slave_address, &req);
 
         if (err == MODBUS_PARSE_OK) {
             modbus_server_on_request_ready(&req);
@@ -383,23 +352,11 @@ int main(void)
     /* 11. Cooperative scheduler registration — verbatim из aio-node. */
     sched_init(&g_mcu_scheduler, g_mcu_tasks_buffer, 4u);
 
-    (void)sched_task_register(&g_mcu_scheduler,
-                              10u,
-                              task_mcu_control_loop,
-                              &g_io_node,
-                              "control");
+    (void)sched_task_register(&g_mcu_scheduler, 10u, task_mcu_control_loop, &g_io_node, "control");
 
-    (void)sched_task_register(&g_mcu_scheduler,
-                              1u,
-                              task_mcu_logger_flush,
-                              NULL,
-                              "logger");
+    (void)sched_task_register(&g_mcu_scheduler, 1u, task_mcu_logger_flush, NULL, "logger");
 
-    (void)sched_task_register(&g_mcu_scheduler,
-                              10u,
-                              task_mcu_modbus_network,
-                              &g_io_node,
-                              "modbus");
+    (void)sched_task_register(&g_mcu_scheduler, 10u, task_mcu_modbus_network, &g_io_node, "modbus");
 
     /* 12. Superloop — verbatim, WFI заменён на k_msleep(1). */
     last_beat_ms = 0u;
